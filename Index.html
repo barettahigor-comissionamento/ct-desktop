@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Comissionamento e Testes — Sistema Gerencial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#09090b;--bg2:#111113;--bg3:#18181b;--bg4:#27272a;
+  --border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.12);
+  --text:#fafafa;--muted:#a1a1aa;--hint:#52525b;
+  --blue:#3b82f6;--green:#22c55e;--red:#ef4444;
+  --yellow:#eab308;--purple:#a855f7;--orange:#f97316;--teal:#14b8a6;
+  --font:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',monospace;
+  --r:6px;--rl:10px;--rxl:14px;--t:.12s ease;
+}
+html{height:100%;font-size:14px}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100%;-webkit-font-smoothing:antialiased;display:flex}
+
+/* ── SIDEBAR ─────────────────────────────────────────────────────────── */
+.sidebar{width:220px;min-height:100vh;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh}
+.sb-brand{padding:18px 16px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.sb-logo{width:30px;height:30px;background:var(--blue);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+.sb-name{font-size:12px;font-weight:600;line-height:1.3}
+.sb-sub{font-size:10px;color:var(--muted)}
+.sb-user{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.sb-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--purple));display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0}
+.sb-uname{font-size:12px;font-weight:500}
+.sb-urole{font-size:10px;color:var(--muted)}
+.sb-nav{flex:1;padding:8px 0;overflow-y:auto}
+.sb-section{font-size:9px;font-weight:700;color:var(--hint);text-transform:uppercase;letter-spacing:.1em;padding:10px 16px 4px}
+.sb-item{display:flex;align-items:center;gap:8px;padding:7px 16px;font-size:12px;color:var(--muted);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-family:var(--font);transition:all var(--t);border-radius:0;position:relative}
+.sb-item:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.sb-item.active{color:var(--blue);background:rgba(59,130,246,.08)}
+.sb-item.active::before{content:'';position:absolute;left:0;top:4px;bottom:4px;width:2px;background:var(--blue);border-radius:0 2px 2px 0}
+.sb-icon{width:15px;height:15px;flex-shrink:0;opacity:.7}
+.sb-badge{margin-left:auto;font-size:9px;font-family:var(--mono);background:rgba(239,68,68,.15);color:var(--red);padding:1px 5px;border-radius:8px}
+.sb-badge.b{background:rgba(59,130,246,.15);color:var(--blue)}
+.sb-foot{padding:12px 14px;border-top:1px solid var(--border)}
+.sb-sync{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--blue);background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.15);border-radius:var(--r);padding:6px 10px;cursor:pointer;font-family:var(--font);transition:all var(--t);width:100%;justify-content:center}
+.sb-sync:hover{background:rgba(59,130,246,.15)}
+.sb-sync svg{flex-shrink:0}
+.sb-logout{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--hint);background:none;border:none;cursor:pointer;font-family:var(--font);padding:6px 4px;width:100%;margin-top:6px}
+.sb-logout:hover{color:var(--red)}
+
+/* ── MAIN ────────────────────────────────────────────────────────────── */
+.main{flex:1;min-height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:48px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0;position:sticky;top:0;z-index:50}
+.tb-title{font-size:14px;font-weight:500}
+.tb-right{display:flex;align-items:center;gap:8px}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.status-text{font-size:11px;color:var(--muted)}
+.btn-icon{width:30px;height:30px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all var(--t)}
+.btn-icon:hover{background:var(--bg4)}
+.content{flex:1;overflow-y:auto;padding:20px}
+.page{display:none}
+.page.active{display:block}
+
+/* ── AUTH ────────────────────────────────────────────────────────────── */
+#authWrap{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px}
+.auth-box{width:380px;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--rxl);padding:32px}
+.auth-head{text-align:center;margin-bottom:28px}
+.auth-icon{width:48px;height:48px;background:var(--blue);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#fff;margin:0 auto 12px}
+.auth-head h1{font-size:17px;font-weight:600;margin-bottom:4px}
+.auth-head p{font-size:12px;color:var(--muted)}
+.fl{margin-bottom:12px}
+.fl label{display:block;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
+.fi{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:9px 11px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;transition:border-color var(--t)}
+.fi:focus{border-color:var(--blue)}
+.fi::placeholder{color:var(--hint)}
+.btn-p{width:100%;padding:10px;background:var(--blue);color:#fff;border:none;border-radius:var(--r);font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font)}
+.btn-p:hover{opacity:.9}
+.btn-p:disabled{opacity:.5}
+.auth-err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);border-radius:var(--r);padding:9px;font-size:12px;color:var(--red);margin-bottom:12px;display:none}
+.auth-demo{text-align:center;margin-top:12px;font-size:11px;color:var(--muted)}
+.auth-demo button{background:none;border:none;color:var(--blue);cursor:pointer;font-size:11px;font-family:var(--font)}
+
+/* ── CARDS & GRID ────────────────────────────────────────────────────── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);padding:14px 16px;position:relative;overflow:hidden}
+.kpi-val{font-size:28px;font-weight:300;font-family:var(--mono);line-height:1;margin-bottom:3px}
+.kpi-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.kpi-strip{position:absolute;top:0;left:0;right:0;height:2px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden;margin-bottom:14px}
+.card-hd{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)}
+.card-title{font-size:12px;font-weight:600;display:flex;align-items:center;gap:7px;color:var(--text)}
+.card-title span{color:var(--muted);font-weight:400}
+.card-bd{padding:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* ── TABLE ───────────────────────────────────────────────────────────── */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;padding:8px 12px;font-size:10px;font-weight:700;color:var(--hint);text-transform:uppercase;letter-spacing:.06em;background:var(--bg3);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.035);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.bx{display:inline-flex;align-items:center;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;white-space:nowrap;font-family:var(--mono)}
+.b-ok{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.b-aj{background:rgba(59,130,246,.1);color:var(--blue);border:1px solid rgba(59,130,246,.2)}
+.b-re{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.b-ag{background:rgba(234,179,8,.1);color:var(--yellow);border:1px solid rgba(234,179,8,.2)}
+.b-na{background:rgba(255,255,255,.05);color:var(--hint);border:1px solid var(--border)}
+.b-pe{background:rgba(168,85,247,.1);color:var(--purple);border:1px solid rgba(168,85,247,.2)}
+
+/* ── FAROL OBRAS GRID ────────────────────────────────────────────────── */
+.obras-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-bottom:18px}
+.obra-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);overflow:hidden;cursor:pointer;transition:all var(--t)}
+.obra-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.obra-top{height:3px}
+.obra-body{padding:14px}
+.obra-nome{font-size:14px;font-weight:600;margin-bottom:2px}
+.obra-loc{font-size:11px;color:var(--muted);margin-bottom:10px}
+.obra-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px}
+.obra-kpi{background:var(--bg3);border-radius:5px;padding:7px;text-align:center}
+.obra-kpi-v{font-size:17px;font-weight:500;font-family:var(--mono);line-height:1}
+.obra-kpi-l{font-size:8px;color:var(--hint);margin-top:2px;text-transform:uppercase;letter-spacing:.04em}
+.prog{height:4px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;margin-bottom:3px}
+.prog-f{height:100%;border-radius:2px;transition:width .5s ease}
+.obra-meta{display:flex;justify-content:space-between;font-size:10px;color:var(--hint);padding-top:8px;border-top:1px solid var(--border)}
+.risk-badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;font-family:var(--mono)}
+.risk-alto{background:rgba(239,68,68,.12);color:var(--red)}
+.risk-medio{background:rgba(234,179,8,.12);color:var(--yellow)}
+.risk-baixo{background:rgba(34,197,94,.12);color:var(--green)}
+
+/* ── RELATÓRIO EXECUTIVO ─────────────────────────────────────────────── */
+.exec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.exec-title{font-size:18px;font-weight:600}
+.exec-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--r);font-size:12px;font-weight:500;cursor:pointer;border:none;font-family:var(--font);transition:all var(--t)}
+.btn:active{transform:scale(.97)}
+.btn-blue{background:rgba(59,130,246,.12);color:var(--blue);border:1px solid rgba(59,130,246,.2)}
+.btn-green{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.btn-red{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.btn-ghost{background:var(--bg3);color:var(--muted);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text)}
+
+/* ── PENDÊNCIAS ──────────────────────────────────────────────────────── */
+.pend-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rl);padding:14px;margin-bottom:8px;display:flex;gap:14px;align-items:flex-start;border-left:3px solid}
+.pend-red{border-left-color:var(--red)}
+.pend-yellow{border-left-color:var(--yellow)}
+.pend-blue{border-left-color:var(--blue)}
+.pend-icon{font-size:18px;flex-shrink:0;margin-top:1px}
+.pend-obra{font-size:10px;font-family:var(--mono);color:var(--muted);margin-bottom:2px}
+.pend-nome{font-size:13px;font-weight:500;margin-bottom:3px}
+.pend-desc{font-size:11px;color:var(--muted)}
+.pend-dias{margin-left:auto;flex-shrink:0;text-align:right}
+.pend-dias-val{font-size:18px;font-weight:600;font-family:var(--mono);line-height:1}
+.pend-dias-lbl{font-size:9px;color:var(--muted);text-transform:uppercase}
+
+/* ── VISTORIA DIÁRIA ─────────────────────────────────────────────────── */
+.vist-filter{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap}
+.vist-filter input{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:8px 10px;color:var(--text);font-size:12px;font-family:var(--mono);outline:none;transition:border-color var(--t)}
+.vist-filter input:focus{border-color:var(--blue)}
+.vist-filter select{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:8px 10px;color:var(--text);font-size:12px;font-family:var(--font);outline:none}
+.foto-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.foto-thumb{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;background:var(--bg3);cursor:pointer}
+.foto-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform var(--t)}
+.foto-thumb:hover img{transform:scale(1.04)}
+.foto-cap{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.8));padding:8px 6px 5px}
+.foto-cap-cod{font-size:9px;font-family:var(--mono);color:#fff;font-weight:700}
+.foto-cap-tipo{font-size:8px;color:rgba(255,255,255,.6)}
+.foto-cap-ts{font-size:8px;color:rgba(255,255,255,.5);margin-top:1px}
+.group-section{margin-bottom:20px}
+.group-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.group-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ── VIEWER ──────────────────────────────────────────────────────────── */
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column}
+.viewer.show{display:flex}
+.viewer-img{max-width:85vw;max-height:75vh;object-fit:contain;border-radius:var(--r)}
+.viewer-info{text-align:center;margin-top:14px;color:#fff}
+.viewer-close{position:absolute;top:16px;right:16px;width:36px;height:36px;background:rgba(255,255,255,.1);border-radius:50%;border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px}
+
+/* ── FILTERS ─────────────────────────────────────────────────────────── */
+.filter-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.filter-pill{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:var(--font);transition:all var(--t)}
+.filter-pill:hover{color:var(--text)}
+.filter-pill.on{background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.3);color:var(--blue)}
+.filter-pill.on.r{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.25);color:var(--red)}
+.filter-pill.on.g{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.25);color:var(--green)}
+.search-input{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:7px 11px 7px 30px;color:var(--text);font-size:12px;font-family:var(--font);outline:none;flex:1;min-width:180px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:10px center;transition:border-color var(--t)}
+.search-input:focus{border-color:var(--blue)}
+
+/* ── PRINT MODE ──────────────────────────────────────────────────────── */
+@media print{
+  .sidebar,.topbar,.btn-row,.filter-bar,.sb-foot{display:none!important}
+  .main{margin:0;padding:0}
+  body{background:#fff;color:#000}
+  .card{border:1px solid #ddd;break-inside:avoid}
+}
+
+/* ── LOADING ─────────────────────────────────────────────────────────── */
+.spinner{width:20px;height:20px;border:2px solid rgba(255,255,255,.1);border-top-color:var(--blue);border-radius:50%;animation:spin .6s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:6px}
+.toast{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px 16px;font-size:12px;max-width:300px;opacity:0;transform:translateY(6px);transition:all .2s}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.ok{border-color:rgba(34,197,94,.3);color:var(--green)}
+.toast.err{border-color:rgba(239,68,68,.3);color:var(--red)}
+
+@media(max-width:900px){
+  .sidebar{display:none}
+  .two,.three{grid-template-columns:1fr}
+  .obras-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="authWrap">
+  <div class="auth-box">
+    <div class="auth-head">
+      <div class="auth-icon">CT</div>
+      <h1>Comissionamento e Testes</h1>
+      <p>Sistema Gerencial — Desktop</p>
+    </div>
+    <div class="auth-err" id="authErr"></div>
+    <div class="fl"><label>E-mail</label><input class="fi" id="loginEmail" type="email" placeholder="seu@email.com" autocomplete="email"></div>
+    <div class="fl"><label>Senha</label><input class="fi" id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+    <button class="btn-p" id="loginBtn" onclick="doLogin()">Entrar no sistema</button>
+    <div class="auth-demo"><button onclick="enterDemo()">→ Acessar modo demonstração</button></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="sidebar" id="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo">CT</div>
+    <div><div class="sb-name">C&T Sistema</div><div class="sb-sub">SGQ — Gerencial</div></div>
+  </div>
+  <div class="sb-user">
+    <div class="sb-avatar" id="sbAvatar">?</div>
+    <div><div class="sb-uname" id="sbName">—</div><div class="sb-urole" id="sbRole">—</div></div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-section">Visão Geral</div>
+    <button class="sb-item active" onclick="nav('farol',this)">
+      <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Farol de Obras
+      <span class="sb-badge" id="navCrit">0</span>
+    </button>
+    <div class="sb-section">Relatórios Gerenciais</div>
+    <button class="sb-item" onclick="nav('executivo',this)">
+      <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard Executivo
+    </button>
+    <button class="sb-item" onclick="nav('vistoria',this)">
+      <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Vistoria Diária
+      <span class="sb-badge b" id="navFotos">0</span>
+    </button>
+    <button class="sb-item" onclick="nav('pendencias',this)">
+      <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Pendências & Riscos
+      <span class="sb-badge" id="navPend">0</span>
+    </button>
+    <div class="sb-section">Configuração</div>
+    <button class="sb-item" onclick="nav('config',this)">
+      <svg class="sb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+      Configurações
+    </button>
+  </nav>
+  <div class="sb-foot">
+    <button class="sb-sync" onclick="syncAll()" id="syncBtn">
+      <svg width="12" height="12" id="syncIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
+      Sincronizar dados
+    </button>
+    <button class="sb-logout" onclick="doLogout()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Sair
+    </button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <span class="tb-title" id="tbTitle">Farol de Obras</span>
+    <div class="tb-right">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">—</span>
+      <div class="btn-icon" onclick="togglePresentationMode()" title="Modo apresentação">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ── FAROL DE OBRAS ──────────────────────────────────────────── -->
+    <div class="page active" id="page-farol">
+      <div class="kpi-row" id="farolKpis"></div>
+      <div class="filter-bar">
+        <span style="font-size:12px;color:var(--muted);font-weight:500">Obras:</span>
+        <button class="filter-pill on" onclick="setFarolFilter('all',this)">Todas</button>
+        <button class="filter-pill" onclick="setFarolFilter('critica',this)">Críticas</button>
+        <button class="filter-pill" onclick="setFarolFilter('andamento',this)">Em andamento</button>
+        <button class="filter-pill" onclick="setFarolFilter('pausada',this)">Pausadas</button>
+      </div>
+      <div class="obras-grid" id="obrasGrid"></div>
+      <div class="card" id="farolChart" style="display:none">
+        <div class="card-hd"><span class="card-title">Comparativo — % Realizado por Obra</span></div>
+        <div class="card-bd"><div style="position:relative;height:200px"><canvas id="chartComparativo" role="img" aria-label="Comparativo de progresso por obra"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- ── DASHBOARD EXECUTIVO ─────────────────────────────────────── -->
+    <div class="page" id="page-executivo">
+      <div class="exec-header">
+        <div>
+          <div class="exec-title">Dashboard Executivo</div>
+          <div class="exec-sub" id="execSub">—</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-blue" onclick="gerarPDFExecutivo()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Baixar PDF
+          </button>
+          <button class="btn btn-ghost" onclick="window.print()">Imprimir</button>
+        </div>
+      </div>
+      <div class="kpi-row" id="execKpis"></div>
+      <div class="two">
+        <div class="card">
+          <div class="card-hd"><span class="card-title">Curva S — Todas as Obras</span></div>
+          <div class="card-bd"><div style="position:relative;height:220px"><canvas id="chartCurvaS" role="img" aria-label="Curva S consolidada">Curva S</canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><span class="card-title">Distribuição de Status <span>— todos sistemas</span></span></div>
+          <div class="card-bd"><div style="position:relative;height:220px"><canvas id="chartPizza" role="img" aria-label="Distribuição de status">Distribuição</canvas></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">Status por Obra <span>— visão consolidada</span></span></div>
+        <div class="tw"><table id="execTable">
+          <thead><tr><th>Obra</th><th>Cidade</th><th>Aprovados</th><th>Em Ajuste</th><th>Reprovados</th><th>Total</th><th>% Plan.</th><th>% Real.</th><th>Laudos OK</th><th>ARTs OK</th><th>Risco</th></tr></thead>
+          <tbody id="execTableBody"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-title">Alertas de Prazo <span>— próximos 30 dias</span></span></div>
+        <div class="card-bd" id="execAlertas"></div>
+      </div>
+    </div>
+
+    <!-- ── VISTORIA DIÁRIA ─────────────────────────────────────────── -->
+    <div class="page" id="page-vistoria">
+      <div class="exec-header">
+        <div>
+          <div class="exec-title">Relatório de Vistoria Diária</div>
+          <div class="exec-sub">Evidências fotográficas registradas em campo</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-red" onclick="gerarPDFVistoria()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            PDF Vistoria
+          </button>
+          <button class="btn btn-blue" onclick="gerarPDFPorItem()">PDF por Item</button>
+        </div>
+      </div>
+      <div class="vist-filter">
+        <input type="date" id="vDataIni" onchange="carregarVistoria()">
+        <input type="date" id="vDataFim" onchange="carregarVistoria()">
+        <select id="vObra" onchange="carregarVistoria()" style="background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:7px 10px;color:var(--text);font-size:12px;font-family:var(--font);outline:none"></select>
+        <input class="search-input" placeholder="Filtrar por item..." id="vSearch" oninput="renderVistoria()">
+      </div>
+      <div class="kpi-row" id="vistoriaKpis"></div>
+      <div id="vistoriaContent"></div>
+    </div>
+
+    <!-- ── PENDÊNCIAS & RISCOS ─────────────────────────────────────── -->
+    <div class="page" id="page-pendencias">
+      <div class="exec-header">
+        <div>
+          <div class="exec-title">Pendências & Riscos</div>
+          <div class="exec-sub">Itens críticos que exigem tomada de decisão imediata</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-red" onclick="gerarPDFPendencias()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Baixar PDF
+          </button>
+        </div>
+      </div>
+      <div class="kpi-row" id="pendKpis"></div>
+      <div class="filter-bar">
+        <button class="filter-pill on" onclick="setPendFilter('all',this)">Todos</button>
+        <button class="filter-pill" onclick="setPendFilter('reprovado',this)">Reprovados</button>
+        <button class="filter-pill" onclick="setPendFilter('laudo',this)">Sem Laudo</button>
+        <button class="filter-pill" onclick="setPendFilter('prazo',this)">Prazo Vencendo</button>
+      </div>
+      <div id="pendenciasList"></div>
+      <div class="card" style="margin-top:14px">
+        <div class="card-hd"><span class="card-title">Ranking de Risco por Obra</span></div>
+        <div class="tw"><table>
+          <thead><tr><th>Obra</th><th>Itens Reprovados</th><th>Sem Laudo</th><th>Sem ART</th><th>Prazos Vencendo</th><th>Score de Risco</th><th>Nível</th></tr></thead>
+          <tbody id="riskTable"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ── CONFIGURAÇÕES ───────────────────────────────────────────── -->
+    <div class="page" id="page-config">
+      <div class="exec-title" style="margin-bottom:18px">Configurações do sistema</div>
+      <div class="card" style="max-width:520px">
+        <div class="card-hd"><span class="card-title">Conexão Supabase</span></div>
+        <div class="card-bd">
+          <div class="fl"><label>Project URL</label><input class="fi" id="cfgUrl" placeholder="https://xxxx.supabase.co" style="font-family:var(--mono);font-size:12px"></div>
+          <div class="fl"><label>Anon Key</label><input class="fi" id="cfgKey" type="password" placeholder="eyJhbGci..." style="font-family:var(--mono);font-size:12px"></div>
+          <button class="btn-p" onclick="salvarCfg()" style="margin-top:4px">Salvar e conectar</button>
+        </div>
+      </div>
+      <div class="card" style="max-width:520px">
+        <div class="card-hd"><span class="card-title">Obras cadastradas</span><button class="btn btn-green" onclick="abrirNovaObra()">+ Nova obra</button></div>
+        <div class="tw"><table>
+          <thead><tr><th>Nome</th><th>Cidade</th><th>Status</th><th>API URL</th></tr></thead>
+          <tbody id="cfgObrasTable"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- VIEWER -->
+<div class="viewer" id="viewer" onclick="fecharViewer()">
+  <button class="viewer-close" onclick="fecharViewer()">×</button>
+  <img class="viewer-img" id="viewerImg" alt="">
+  <div class="viewer-info">
+    <div style="font-size:13px;font-weight:500" id="viewerTitulo"></div>
+    <div style="font-size:11px;color:rgba(255,255,255,.5);margin-top:3px" id="viewerMeta"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════════════════
+let SB_URL=localStorage.getItem('sb_url')||'';
+let SB_KEY=localStorage.getItem('sb_key')||'';
+let sb=null, user=null, perfil=null;
+let obras=[], evidencias=[], farolFilter='all', pendFilter='all';
+let charts={};
+let DEMO=false;
+
+// ── DEMO DATA ─────────────────────────────────────────────────────────────
+const DEMO_OBRAS=[
+  {id:'1',nome:'Blue One',cidade:'Joinville',estado:'SC',cor:'#3b82f6',status:'EM ANDAMENTO',pct_plan:65,pct_real:48,aprov:6,ajust:30,reprov:4,total:40,laudos_ok:2,arts_ok:3,data_prev:'2026-08-01',ultima_sync:new Date().toISOString(),api_url:'',risco:'alto'},
+  {id:'2',nome:'Residencial Sol',cidade:'Joinville',estado:'SC',cor:'#22c55e',status:'EM ANDAMENTO',pct_plan:80,pct_real:72,aprov:12,ajust:18,reprov:2,total:32,laudos_ok:5,arts_ok:6,data_prev:'2026-03-01',ultima_sync:new Date().toISOString(),api_url:'',risco:'medio'},
+  {id:'3',nome:'Torre Mar',cidade:'Florianópolis',estado:'SC',cor:'#eab308',status:'EM ANDAMENTO',pct_plan:95,pct_real:88,aprov:22,ajust:8,reprov:1,total:31,laudos_ok:8,arts_ok:7,data_prev:'2025-12-01',ultima_sync:new Date().toISOString(),api_url:'',risco:'baixo'},
+  {id:'4',nome:'Parque Verde',cidade:'Blumenau',estado:'SC',cor:'#ef4444',status:'PAUSADA',pct_plan:30,pct_real:18,aprov:3,ajust:10,reprov:5,total:18,laudos_ok:1,arts_ok:1,data_prev:'2026-06-01',ultima_sync:null,api_url:'',risco:'alto'},
+  {id:'5',nome:'Edifício Alpha',cidade:'Curitiba',estado:'PR',cor:'#a855f7',status:'EM ANDAMENTO',pct_plan:55,pct_real:40,aprov:8,ajust:20,reprov:3,total:31,laudos_ok:3,arts_ok:4,data_prev:'2026-05-01',ultima_sync:new Date().toISOString(),api_url:'',risco:'medio'},
+];
+const DEMO_SISTEMAS=[
+  {obra_id:'1',nome:'1.1 Reservatório Cisterna',grupo:'Hidráulico',status:'AJUSTADO',obs:'Sistema em funcionamento.',prev:'30/11/2025'},
+  {obra_id:'1',nome:'2.4 Caixa de Gordura',grupo:'Esgoto',status:'SUB-SISTEMA APROVADO',obs:'',prev:'14/11/2025'},
+  {obra_id:'1',nome:'6.9 Quadro Sinóptico',grupo:'Elétrico',status:'REPROVADO',obs:'Inversores queimados — sem prazo.',prev:'—'},
+  {obra_id:'1',nome:'6.11 Estação Recarga VE',grupo:'Elétrico',status:'REPROVADO',obs:'Instalação prevista jun/2026.',prev:'07/06/2026'},
+  {obra_id:'1',nome:'8.3 Exaustão Churrasqueira',grupo:'Áreas Comuns',status:'REPROVADO',obs:'Motor queimado.',prev:'—'},
+  {obra_id:'1',nome:'8.1 Elevadores',grupo:'Áreas Comuns',status:'SUB-SISTEMA APROVADO',obs:'ART recebida.',prev:'15/12/2025'},
+  {obra_id:'2',nome:'1.3 Bombas de Recalque',grupo:'Hidráulico',status:'SUB-SISTEMA APROVADO',obs:'',prev:'30/11/2025'},
+  {obra_id:'2',nome:'5.1 Bombas de Incêndio',grupo:'Incêndio',status:'REPROVADO',obs:'Aguardando ajuste de pressão.',prev:'—'},
+  {obra_id:'4',nome:'6.9 Quadro Sinóptico',grupo:'Elétrico',status:'REPROVADO',obs:'Sem previsão.',prev:'—'},
+  {obra_id:'4',nome:'8.4 Equipamentos Comuns',grupo:'Áreas Comuns',status:'REPROVADO',obs:'Obra pausada.',prev:'—'},
+];
+const DEMO_LAUDOS=[
+  {obra_id:'1',sistema:'1.1 Reservatório',laudo:'Laudo Funcionamento',status_laudo:'AGUARDANDO',art:'ART Execução',status_art:'AGUARDANDO'},
+  {obra_id:'1',sistema:'5.1 Bombas Incêndio',laudo:'Laudo Startup',status_laudo:'AGUARDANDO',art:'ART Startup',status_art:'AGUARDANDO'},
+  {obra_id:'1',sistema:'6.1 Gerador',laudo:'Laudo Startup',status_laudo:'RECEBIDO',art:'ART Startup',status_art:'RECEBIDO'},
+  {obra_id:'2',sistema:'3.3 Bombas AP',laudo:'Laudo Funcionamento',status_laudo:'AGUARDANDO',art:'ART Startup',status_art:'SOLICITADO'},
+];
+const TIPO_LABELS={vistoria:'Vistoria',antes:'Antes',durante:'Durante',depois:'Depois',aprovado:'Aprovado',reprovado:'Reprovado'};
+
+// ══════════════════════════════════════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════════════════════════════════════
+function initSB(){
+  if(!SB_URL||!SB_KEY) return false;
+  try{ sb=window.supabase.createClient(SB_URL,SB_KEY); return true; }catch(e){ return false; }
+}
+
+async function doLogin(){
+  const email=document.getElementById('loginEmail').value.trim();
+  const pass=document.getElementById('loginPass').value;
+  if(!email||!pass){ showErr('Preencha e-mail e senha.'); return; }
+  if(!initSB()){ showErr('Configure o Supabase nas Configurações ou use o modo demo.'); return; }
+  const btn=document.getElementById('loginBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spinner"></span>';
+  const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+  btn.disabled=false; btn.textContent='Entrar no sistema';
+  if(error){ showErr('E-mail ou senha incorretos.'); return; }
+  await loadUser(data.user);
+}
+
+function showErr(msg){ const e=document.getElementById('authErr'); e.textContent=msg; e.style.display='block'; }
+
+async function loadUser(u){
+  user=u;
+  if(sb){ const {data}=await sb.from('perfis').select('*').eq('id',u.id).single(); if(data) perfil=data; }
+  enterApp();
+}
+
+function enterDemo(){
+  DEMO=true;
+  perfil={nome:'Gerente Demo',email:'gerente@ggca.com.br',role:'manager',cargo:'Gerente de Obras'};
+  obras=DEMO_OBRAS;
+  enterApp();
+}
+
+function enterApp(){
+  document.getElementById('authWrap').style.display='none';
+  const ini=(perfil?.nome||'U').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('sbAvatar').textContent=ini;
+  document.getElementById('sbName').textContent=perfil?.nome||'Usuário';
+  document.getElementById('sbRole').textContent=({admin:'Administrador',manager:'Gerente',engineer:'Engenheiro',viewer:'Visualizador'})[perfil?.role]||'Visualizador';
+  setStatus('ok','Conectado');
+  if(SB_URL) document.getElementById('cfgUrl').value=SB_URL;
+  if(SB_KEY) document.getElementById('cfgKey').value=SB_KEY;
+  const today=new Date().toISOString().split('T')[0];
+  document.getElementById('vDataIni').value=today;
+  document.getElementById('vDataFim').value=today;
+  if(DEMO){ renderAll(); } else { syncAll(); }
+}
+
+async function doLogout(){
+  if(sb) await sb.auth.signOut();
+  user=null; perfil=null; DEMO=false;
+  document.getElementById('authWrap').style.display='flex';
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// SYNC
+// ══════════════════════════════════════════════════════════════════════════
+async function syncAll(){
+  if(DEMO){ renderAll(); return; }
+  if(!sb){ renderAll(); return; }
+  setStatus('syncing','Sincronizando...');
+  document.getElementById('syncIcon').style.animation='spin .7s linear infinite';
+  try{
+    let q=sb.from('obras').select('*').eq('ativa',true).order('nome');
+    if(perfil?.role!=='admin'){
+      const {data:p}=await sb.from('permissoes').select('obra_id').eq('user_id',user.id);
+      const ids=(p||[]).map(x=>x.obra_id);
+      if(ids.length) q=q.in('id',ids); else { obras=[]; renderAll(); return; }
+    }
+    const {data}=await q;
+    obras=data||[];
+    // Calcular risco
+    obras=obras.map(o=>({...o,risco:calcRisco(o)}));
+    renderAll();
+    setStatus('ok','Atualizado '+new Date().toLocaleTimeString('pt-BR'));
+    toast('Dados sincronizados','ok');
+  }catch(e){ setStatus('err','Erro de conexão'); toast('Erro: '+e.message,'err'); }
+  finally{ document.getElementById('syncIcon').style.animation='none'; }
+}
+
+function calcRisco(o){
+  const score=(o.reprov||0)*3 + Math.max(0,(o.total||0)-(o.laudos_ok||0))*1.5 + Math.max(0,(o.total||0)-(o.arts_ok||0));
+  if(score>10||o.status==='PAUSADA') return 'alto';
+  if(score>4) return 'medio';
+  return 'baixo';
+}
+
+function setStatus(type,txt){
+  document.getElementById('statusDot').style.background=type==='ok'?'var(--green)':type==='err'?'var(--red)':'var(--yellow)';
+  document.getElementById('statusText').textContent=txt;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// RENDER ALL
+// ══════════════════════════════════════════════════════════════════════════
+function renderAll(){
+  renderFarol();
+  renderExecutivo();
+  renderPendencias();
+  populateVistoriaObras();
+  populateCfgObras();
+  updateNavBadges();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// FAROL
+// ══════════════════════════════════════════════════════════════════════════
+function renderFarol(){
+  const total=obras.length;
+  const criticas=obras.filter(o=>o.risco==='alto').length;
+  const andamento=obras.filter(o=>o.status==='EM ANDAMENTO').length;
+  const totalRep=obras.reduce((a,o)=>a+(o.reprov||0),0);
+  const avgReal=total?Math.round(obras.reduce((a,o)=>a+(o.pct_real||0),0)/total):0;
+
+  document.getElementById('farolKpis').innerHTML=`
+    <div class="kpi"><div class="kpi-val">${total}</div><div class="kpi-lbl">Total Obras</div><div class="kpi-strip" style="background:var(--blue)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--green)">${andamento}</div><div class="kpi-lbl">Em Andamento</div><div class="kpi-strip" style="background:var(--green)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--red)">${criticas}</div><div class="kpi-lbl">Obras Críticas</div><div class="kpi-strip" style="background:var(--red)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--red)">${totalRep}</div><div class="kpi-lbl">Itens Reprovados</div><div class="kpi-strip" style="background:var(--red)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--orange)">${avgReal}%</div><div class="kpi-lbl">Média Realizado</div><div class="kpi-strip" style="background:var(--orange)"></div></div>
+  `;
+
+  let filtered=obras;
+  if(farolFilter==='critica') filtered=obras.filter(o=>o.risco==='alto');
+  else if(farolFilter==='andamento') filtered=obras.filter(o=>o.status==='EM ANDAMENTO');
+  else if(farolFilter==='pausada') filtered=obras.filter(o=>o.status==='PAUSADA');
+
+  const riskClass={alto:'risk-alto',medio:'risk-medio',baixo:'risk-baixo'};
+  const riskLabel={alto:'RISCO ALTO',medio:'RISCO MÉDIO',baixo:'RISCO BAIXO'};
+
+  document.getElementById('obrasGrid').innerHTML=filtered.map(o=>`
+    <div class="obra-card" onclick="verObra('${o.id}')">
+      <div class="obra-top" style="background:${o.cor||'#3b82f6'}"></div>
+      <div class="obra-body">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px">
+          <div>
+            <div class="obra-nome">${o.nome}</div>
+            <div class="obra-loc">${o.cidade||''},${o.estado||''}</div>
+          </div>
+          <span class="risk-badge ${riskClass[o.risco]||'risk-baixo'}">${riskLabel[o.risco]||'OK'}</span>
+        </div>
+        <div class="obra-kpis">
+          <div class="obra-kpi"><div class="obra-kpi-v" style="color:var(--green)">${o.aprov||0}</div><div class="obra-kpi-l">Aprov.</div></div>
+          <div class="obra-kpi"><div class="obra-kpi-v" style="color:var(--blue)">${o.ajust||0}</div><div class="obra-kpi-l">Ajuste</div></div>
+          <div class="obra-kpi"><div class="obra-kpi-v" style="color:var(--red)">${o.reprov||0}</div><div class="obra-kpi-l">Reprov.</div></div>
+          <div class="obra-kpi"><div class="obra-kpi-v">${o.total||0}</div><div class="obra-kpi-l">Total</div></div>
+        </div>
+        <div style="margin-bottom:4px">
+          <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px"><span style="color:var(--muted)">Planejado</span><span style="font-family:var(--mono);color:var(--blue)">${o.pct_plan||0}%</span></div>
+          <div class="prog"><div class="prog-f" style="background:var(--blue);width:${o.pct_plan||0}%"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px;margin-top:4px"><span style="color:var(--muted)">Realizado</span><span style="font-family:var(--mono);color:var(--green)">${o.pct_real||0}%</span></div>
+          <div class="prog"><div class="prog-f" style="background:var(--green);width:${o.pct_real||0}%"></div></div>
+        </div>
+        <div class="obra-meta">
+          <span>Prazo: ${o.data_prev?fmtDate(o.data_prev):'—'}</span>
+          <span>Laudos: ${o.laudos_ok||0} · ARTs: ${o.arts_ok||0}</span>
+        </div>
+      </div>
+    </div>`).join('')||'<div style="color:var(--muted);padding:20px;text-align:center">Nenhuma obra encontrada</div>';
+
+  // Gráfico comparativo
+  if(obras.length>0){
+    document.getElementById('farolChart').style.display='block';
+    const ctx=document.getElementById('chartComparativo');
+    if(charts.comp) charts.comp.destroy();
+    charts.comp=new Chart(ctx,{
+      type:'bar',
+      data:{
+        labels:obras.map(o=>o.nome.length>12?o.nome.slice(0,12)+'…':o.nome),
+        datasets:[
+          {label:'Planejado',data:obras.map(o=>o.pct_plan||0),backgroundColor:'rgba(59,130,246,.3)',borderColor:'#3b82f6',borderWidth:1},
+          {label:'Realizado',data:obras.map(o=>o.pct_real||0),backgroundColor:'rgba(34,197,94,.35)',borderColor:'#22c55e',borderWidth:1},
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:10},color:'#71717a'},grid:{color:'rgba(255,255,255,.04)'},border:{color:'transparent'}},
+          x:{ticks:{font:{size:10},color:'#71717a'},grid:{display:false},border:{color:'transparent'}}}}
+    });
+  }
+}
+
+function setFarolFilter(f,btn){
+  farolFilter=f;
+  document.querySelectorAll('.filter-pill').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderFarol();
+}
+
+function verObra(id){
+  nav('executivo',document.querySelector('[onclick*="executivo"]'));
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// DASHBOARD EXECUTIVO
+// ══════════════════════════════════════════════════════════════════════════
+function renderExecutivo(){
+  const totalAprov=obras.reduce((a,o)=>a+(o.aprov||0),0);
+  const totalAjust=obras.reduce((a,o)=>a+(o.ajust||0),0);
+  const totalReprov=obras.reduce((a,o)=>a+(o.reprov||0),0);
+  const totalItems=obras.reduce((a,o)=>a+(o.total||0),0);
+  const totalLaudos=obras.reduce((a,o)=>a+(o.laudos_ok||0),0);
+  const totalArts=obras.reduce((a,o)=>a+(o.arts_ok||0),0);
+  const pctGeral=totalItems?Math.round((totalAprov+totalAjust)/totalItems*100):0;
+  const pctAprov=totalItems?Math.round(totalAprov/totalItems*100):0;
+
+  document.getElementById('execSub').textContent=`${obras.length} obras · ${new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'})}`;
+
+  document.getElementById('execKpis').innerHTML=`
+    <div class="kpi"><div class="kpi-val" style="color:var(--green)">${totalAprov}</div><div class="kpi-lbl">Aprovados Total</div><div class="kpi-strip" style="background:var(--green)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--blue)">${totalAjust}</div><div class="kpi-lbl">Em Ajuste Total</div><div class="kpi-strip" style="background:var(--blue)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--red)">${totalReprov}</div><div class="kpi-lbl">Reprovados Total</div><div class="kpi-strip" style="background:var(--red)"></div></div>
+    <div class="kpi"><div class="kpi-val">${totalItems}</div><div class="kpi-lbl">Sistemas Total</div><div class="kpi-strip" style="background:var(--hint)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--orange)">${pctGeral}%</div><div class="kpi-lbl">% Em Andamento</div><div class="kpi-strip" style="background:var(--orange)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--green)">${pctAprov}%</div><div class="kpi-lbl">% Aprovação Real</div><div class="kpi-strip" style="background:var(--green)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--teal)">${totalLaudos}</div><div class="kpi-lbl">Laudos Recebidos</div><div class="kpi-strip" style="background:var(--teal)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--purple)">${totalArts}</div><div class="kpi-lbl">ARTs Recebidas</div><div class="kpi-strip" style="background:var(--purple)"></div></div>
+  `;
+
+  // Gráfico curva S consolidada (dados demo)
+  const semanas=['Out','Nov','Dez','Jan','Fev','Mar','Abr','Mai'];
+  const planData=[5,15,28,42,55,68,80,90];
+  const realData=[4,12,24,36,47,58,70,null];
+  const ctx1=document.getElementById('chartCurvaS');
+  if(charts.curva) charts.curva.destroy();
+  charts.curva=new Chart(ctx1,{
+    type:'line',
+    data:{labels:semanas,datasets:[
+      {label:'Planejado',data:planData,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.06)',borderWidth:2,pointRadius:3,tension:.3},
+      {label:'Realizado',data:realData,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.08)',borderWidth:2.5,pointRadius:3,tension:.3,spanGaps:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:10},color:'#71717a'},grid:{color:'rgba(255,255,255,.04)'},border:{color:'transparent'}},
+        x:{ticks:{font:{size:10},color:'#71717a'},grid:{display:false},border:{color:'transparent'}}}}
+  });
+
+  // Pizza status
+  const ctx2=document.getElementById('chartPizza');
+  if(charts.pizza) charts.pizza.destroy();
+  charts.pizza=new Chart(ctx2,{
+    type:'doughnut',
+    data:{
+      labels:['Aprovados','Em Ajuste','Reprovados'],
+      datasets:[{data:[totalAprov,totalAjust,totalReprov],backgroundColor:['rgba(34,197,94,.7)','rgba(59,130,246,.7)','rgba(239,68,68,.7)'],borderColor:['#22c55e','#3b82f6','#ef4444'],borderWidth:2}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:'#a1a1aa',font:{size:11},padding:12,usePointStyle:true}}},cutout:'65%'}
+  });
+
+  // Tabela obras
+  const riskClass={alto:'b-re',medio:'b-ag',baixo:'b-ok'};
+  const riskLabel={alto:'ALTO',medio:'MÉDIO',baixo:'BAIXO'};
+  document.getElementById('execTableBody').innerHTML=obras.map(o=>`
+    <tr>
+      <td style="font-weight:500">${o.nome}</td>
+      <td style="font-size:11px;color:var(--muted)">${o.cidade||''},${o.estado||''}</td>
+      <td style="color:var(--green);font-family:var(--mono)">${o.aprov||0}</td>
+      <td style="color:var(--blue);font-family:var(--mono)">${o.ajust||0}</td>
+      <td style="color:var(--red);font-family:var(--mono)">${o.reprov||0}</td>
+      <td style="font-family:var(--mono)">${o.total||0}</td>
+      <td style="font-family:var(--mono)">${o.pct_plan||0}%</td>
+      <td style="font-family:var(--mono)">${o.pct_real||0}%</td>
+      <td style="color:var(--teal);font-family:var(--mono)">${o.laudos_ok||0}</td>
+      <td style="color:var(--purple);font-family:var(--mono)">${o.arts_ok||0}</td>
+      <td><span class="bx ${riskClass[o.risco]||'b-ok'}">${riskLabel[o.risco]||'—'}</span></td>
+    </tr>`).join('');
+
+  // Alertas de prazo
+  const hoje=new Date();
+  const alertas=obras.filter(o=>o.data_prev).map(o=>{
+    const diff=Math.ceil((new Date(o.data_prev)-hoje)/(1000*60*60*24));
+    return {...o,diasRestantes:diff};
+  }).filter(o=>o.diasRestantes<=30).sort((a,b)=>a.diasRestantes-b.diasRestantes);
+
+  document.getElementById('execAlertas').innerHTML=alertas.length
+    ? alertas.map(o=>{
+        const cor=o.diasRestantes<0?'var(--red)':o.diasRestantes<7?'var(--red)':o.diasRestantes<15?'var(--yellow)':'var(--orange)';
+        return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+          <div style="width:4px;height:40px;background:${cor};border-radius:2px;flex-shrink:0"></div>
+          <div style="flex:1"><div style="font-size:12px;font-weight:500">${o.nome}</div><div style="font-size:11px;color:var(--muted)">${o.cidade||''} · Prazo: ${fmtDate(o.data_prev)}</div></div>
+          <div style="text-align:right"><div style="font-size:16px;font-weight:700;color:${cor};font-family:var(--mono)">${o.diasRestantes<0?'VENCIDO':o.diasRestantes+'d'}</div><div style="font-size:9px;color:var(--hint)">restantes</div></div>
+        </div>`;
+      }).join('')
+    : '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px">Nenhum prazo crítico nos próximos 30 dias</div>';
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// PENDÊNCIAS
+// ══════════════════════════════════════════════════════════════════════════
+function renderPendencias(){
+  const sistemas=DEMO?DEMO_SISTEMAS:[];
+  const laudos=DEMO?DEMO_LAUDOS:[];
+
+  const reprovados=sistemas.filter(s=>s.status==='REPROVADO').map(s=>{
+    const obra=obras.find(o=>o.id===s.obra_id)||{nome:'—'};
+    return {...s,obra_nome:obra.nome,tipo:'reprovado'};
+  });
+  const semLaudo=laudos.filter(l=>l.status_laudo==='AGUARDANDO').map(l=>{
+    const obra=obras.find(o=>o.id===l.obra_id)||{nome:'—'};
+    return {...l,obra_nome:obra.nome,tipo:'laudo'};
+  });
+
+  // KPIs
+  document.getElementById('pendKpis').innerHTML=`
+    <div class="kpi"><div class="kpi-val" style="color:var(--red)">${reprovados.length}</div><div class="kpi-lbl">Itens Reprovados</div><div class="kpi-strip" style="background:var(--red)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--yellow)">${semLaudo.length}</div><div class="kpi-lbl">Sem Laudo</div><div class="kpi-strip" style="background:var(--yellow)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--yellow)">${laudos.filter(l=>l.status_art==='AGUARDANDO').length}</div><div class="kpi-lbl">Sem ART</div><div class="kpi-strip" style="background:var(--yellow)"></div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--orange)">${obras.filter(o=>o.risco==='alto').length}</div><div class="kpi-lbl">Obras em Risco</div><div class="kpi-strip" style="background:var(--orange)"></div></div>
+  `;
+
+  let items=[];
+  if(pendFilter==='all'||pendFilter==='reprovado') items=[...items,...reprovados.map(s=>({
+    tipo:'reprovado',obra:s.obra_nome,nome:s.nome,desc:s.obs||'Sem observação',dias:45,urgencia:'alto'
+  }))];
+  if(pendFilter==='all'||pendFilter==='laudo') items=[...items,...semLaudo.map(l=>({
+    tipo:'laudo',obra:l.obra_nome,nome:l.sistema,desc:`Laudo: ${l.laudo} · ART: ${l.art}`,dias:0,urgencia:'medio'
+  }))];
+
+  const classMap={alto:'pend-red',medio:'pend-yellow',baixo:'pend-blue'};
+  const iconMap={reprovado:'❌',laudo:'📋',prazo:'⏰'};
+
+  document.getElementById('pendenciasList').innerHTML=items.length
+    ? items.map(i=>`
+      <div class="pend-item ${classMap[i.urgencia]||'pend-yellow'}">
+        <div class="pend-icon">${iconMap[i.tipo]||'⚠️'}</div>
+        <div style="flex:1;min-width:0">
+          <div class="pend-obra">${i.obra}</div>
+          <div class="pend-nome">${i.nome}</div>
+          <div class="pend-desc">${i.desc}</div>
+        </div>
+        ${i.tipo==='reprovado'?`<div class="pend-dias"><div class="pend-dias-val" style="color:var(--red)">${i.dias}d</div><div class="pend-dias-lbl">em aberto</div></div>`:''}
+      </div>`).join('')
+    : '<div style="color:var(--muted);text-align:center;padding:28px;font-size:12px">Nenhuma pendência encontrada para este filtro</div>';
+
+  // Risk table
+  const riskClass={alto:'b-re',medio:'b-ag',baixo:'b-ok'};
+  const riskLabel={alto:'ALTO',medio:'MÉDIO',baixo:'BAIXO'};
+  document.getElementById('riskTable').innerHTML=obras.sort((a,b)=>{
+    const order={alto:0,medio:1,baixo:2};
+    return (order[a.risco]||2)-(order[b.risco]||2);
+  }).map(o=>{
+    const scoreVal=(o.reprov||0)*3+Math.max(0,(o.total||0)-(o.laudos_ok||0))*1.5+Math.max(0,(o.total||0)-(o.arts_ok||0));
+    return `<tr>
+      <td style="font-weight:500">${o.nome}</td>
+      <td style="color:var(--red);font-family:var(--mono)">${o.reprov||0}</td>
+      <td style="color:var(--yellow);font-family:var(--mono)">${Math.max(0,(o.total||0)-(o.laudos_ok||0))}</td>
+      <td style="color:var(--yellow);font-family:var(--mono)">${Math.max(0,(o.total||0)-(o.arts_ok||0))}</td>
+      <td style="color:var(--orange);font-family:var(--mono)">${o.data_prev&&new Date(o.data_prev)<new Date()?'Vencido':'—'}</td>
+      <td style="font-family:var(--mono)">${Math.round(scoreVal)}</td>
+      <td><span class="bx ${riskClass[o.risco]}">${riskLabel[o.risco]}</span></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('navPend').textContent=reprovados.length+semLaudo.length;
+}
+
+function setPendFilter(f,btn){
+  pendFilter=f;
+  document.querySelectorAll('#page-pendencias .filter-pill').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderPendencias();
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// VISTORIA DIÁRIA
+// ══════════════════════════════════════════════════════════════════════════
+function populateVistoriaObras(){
+  const sel=document.getElementById('vObra');
+  sel.innerHTML='<option value="">Todas as obras</option>'+obras.map(o=>`<option value="${o.id}">${o.nome}</option>`).join('');
+}
+
+async function carregarVistoria(){
+  const dataIni=document.getElementById('vDataIni').value;
+  const dataFim=document.getElementById('vDataFim').value;
+  const obraId=document.getElementById('vObra').value;
+
+  if(DEMO||!sb){
+    evidencias=[
+      {id:'1',obra_id:'1',item_codigo:'6.9',item_nome:'Quadro Sinóptico',item_grupo:'Elétrico',tipo:'reprovado',data_vistoria:dataIni,tirada_em:new Date().toISOString(),url:'',nome_arquivo:'evidencia1.jpg',tirada_por_nome:'João Silva'},
+      {id:'2',obra_id:'1',item_codigo:'6.9',item_nome:'Quadro Sinóptico',item_grupo:'Elétrico',tipo:'vistoria',data_vistoria:dataIni,tirada_em:new Date().toISOString(),url:'',nome_arquivo:'evidencia2.jpg',tirada_por_nome:'João Silva'},
+      {id:'3',obra_id:'2',item_codigo:'1.3',item_nome:'Bombas de Recalque',item_grupo:'Hidráulico',tipo:'aprovado',data_vistoria:dataIni,tirada_em:new Date().toISOString(),url:'',nome_arquivo:'evidencia3.jpg',tirada_por_nome:'Maria Souza'},
+    ];
+    if(obraId) evidencias=evidencias.filter(e=>e.obra_id===obraId);
+    renderVistoria(); return;
+  }
+
+  let q=sb.from('evidencias').select('*, perfis(nome)').gte('data_vistoria',dataIni).lte('data_vistoria',dataFim).order('data_vistoria').order('item_codigo');
+  if(obraId) q=q.eq('obra_id',obraId);
+  const {data}=await q;
+  evidencias=(data||[]).map(e=>({...e,tirada_por_nome:e.perfis?.nome||'—'}));
+  // Signed URLs
+  for(let e of evidencias){
+    const {data:u}=await sb.storage.from('evidencias').createSignedUrl(e.storage_path,3600*3);
+    e.url=u?.signedUrl||'';
+  }
+  renderVistoria();
+}
+
+function renderVistoria(){
+  const q=(document.getElementById('vSearch').value||'').toLowerCase();
+  const filtered=evidencias.filter(e=>!q||e.item_nome?.toLowerCase().includes(q)||e.item_codigo?.toLowerCase().includes(q));
+
+  document.getElementById('navFotos').textContent=filtered.length;
+  document.getElementById('vistoriaKpis').innerHTML=`
+    <div class="kpi"><div class="kpi-val" style="color:var(--blue)">${filtered.length}</div><div class="kpi-lbl">Total Fotos</div></div>
+    <div class="kpi"><div class="kpi-val">${new Set(filtered.map(e=>e.item_codigo)).size}</div><div class="kpi-lbl">Itens Vistoriados</div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--green)">${filtered.filter(e=>e.tipo==='aprovado').length}</div><div class="kpi-lbl">Aprovados</div></div>
+    <div class="kpi"><div class="kpi-val" style="color:var(--red)">${filtered.filter(e=>e.tipo==='reprovado').length}</div><div class="kpi-lbl">Reprovados</div></div>
+  `;
+
+  // Agrupar por item
+  const byItem={};
+  filtered.forEach(e=>{
+    const k=`${e.item_codigo} ${e.item_nome}`;
+    if(!byItem[k]) byItem[k]=[];
+    byItem[k].push(e);
+  });
+
+  document.getElementById('vistoriaContent').innerHTML=Object.keys(byItem).length
+    ? Object.entries(byItem).map(([itemNome,fotos])=>`
+      <div class="group-section">
+        <div class="group-title">
+          ${itemNome}
+          <span style="font-size:10px;color:var(--hint);font-weight:400;text-transform:none;letter-spacing:0">${fotos.length} foto${fotos.length!==1?'s':''}</span>
+        </div>
+        <div class="foto-grid">
+          ${fotos.map((f,i)=>`
+            <div class="foto-thumb" onclick="abrirViewer('${f.url||''}','${f.item_codigo} ${f.item_nome}','${fmtDatetime(f.tirada_em)}')">
+              ${f.url
+                ?`<img src="${f.url}" loading="lazy" alt="${f.item_nome}">`
+                :`<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;background:var(--bg3)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span style="font-size:9px;color:rgba(255,255,255,.2)">Demo</span></div>`}
+              <div class="foto-cap">
+                <div class="foto-cap-cod">${f.item_codigo} · ${TIPO_LABELS[f.tipo]||f.tipo}</div>
+                <div class="foto-cap-ts">${fmtDatetime(f.tirada_em)}</div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>`).join('')
+    : '<div style="color:var(--muted);text-align:center;padding:40px;font-size:12px">Nenhuma evidência encontrada para o filtro selecionado</div>';
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// PDF GENERATORS
+// ══════════════════════════════════════════════════════════════════════════
+async function gerarPDFExecutivo(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const W=297,H=210,M=14;
+
+  // Capa
+  doc.setFillColor(9,9,11); doc.rect(0,0,W,H,'F');
+  doc.setFillColor(59,130,246); doc.rect(0,0,4,H,'F');
+  doc.setFontSize(22);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+  doc.text('Relatório Executivo — Comissionamento e Testes',M+4,30);
+  doc.setFontSize(11);doc.setFont('helvetica','normal');doc.setTextColor(161,161,170);
+  doc.text(`${obras.length} obras em acompanhamento · Gerado em ${new Date().toLocaleString('pt-BR')}`,M+4,42);
+
+  // KPIs
+  const kpis=[
+    {l:'Total Sistemas',v:obras.reduce((a,o)=>a+(o.total||0),0),c:[59,130,246]},
+    {l:'Aprovados',v:obras.reduce((a,o)=>a+(o.aprov||0),0),c:[34,197,94]},
+    {l:'Reprovados',v:obras.reduce((a,o)=>a+(o.reprov||0),0),c:[239,68,68]},
+    {l:'Laudos OK',v:obras.reduce((a,o)=>a+(o.laudos_ok||0),0),c:[20,184,166]},
+    {l:'ARTs OK',v:obras.reduce((a,o)=>a+(o.arts_ok||0),0),c:[168,85,247]},
+  ];
+  const kW=50,kH=28,kGap=8;
+  kpis.forEach((k,i)=>{
+    const x=M+4+(i*(kW+kGap));
+    doc.setFillColor(24,24,27); doc.roundedRect(x,55,kW,kH,2,2,'F');
+    doc.setFillColor(...k.c); doc.rect(x,55,kW,2,'F');
+    doc.setFontSize(20);doc.setFont('helvetica','bold');doc.setTextColor(...k.c);
+    doc.text(String(k.v),x+kW/2,72,{align:'center'});
+    doc.setFontSize(7);doc.setFont('helvetica','normal');doc.setTextColor(113,113,122);
+    doc.text(k.l,x+kW/2,80,{align:'center'});
+  });
+
+  // Tabela obras
+  doc.addPage('landscape');
+  doc.setFillColor(9,9,11); doc.rect(0,0,W,H,'F');
+  doc.setFontSize(13);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+  doc.text('Status por Obra',M,20);
+
+  const headers=['Obra','Cidade','Aprov.','Ajuste','Reprov.','Total','% Plan.','% Real.','Risco'];
+  const colW=[55,30,18,18,18,16,18,18,20];
+  let x=M,y=30;
+  doc.setFillColor(24,24,27);
+  headers.forEach((h,i)=>{ doc.rect(x,y-5,colW[i],10,'F'); doc.setFontSize(7);doc.setFont('helvetica','bold');doc.setTextColor(113,113,122);doc.text(h,x+2,y+1); x+=colW[i]; });
+  y+=10;
+
+  const riskColors={alto:[239,68,68],medio:[234,179,8],baixo:[34,197,94]};
+  obras.forEach((o,idx)=>{
+    if(y>H-15){ doc.addPage('landscape'); doc.setFillColor(9,9,11);doc.rect(0,0,W,H,'F'); y=20; }
+    doc.setFillColor(idx%2===0?18:24,idx%2===0?18:24,idx%2===0?27:27);
+    x=M; let rowH=10;
+    doc.rect(x,y-5,colW.reduce((a,b)=>a+b,0),rowH,'F');
+    const row=[o.nome,`${o.cidade||''},${o.estado||''}`,o.aprov||0,o.ajust||0,o.reprov||0,o.total||0,`${o.pct_plan||0}%`,`${o.pct_real||0}%`,o.risco?.toUpperCase()||'—'];
+    row.forEach((v,i)=>{
+      doc.setFontSize(8);doc.setFont('helvetica','normal');
+      const color=i===2?[34,197,94]:i===3?[59,130,246]:i===4?[239,68,68]:i===8?(riskColors[o.risco]||[161,161,170]):[250,250,250];
+      doc.setTextColor(...color);
+      doc.text(String(v),x+2,y+1,{maxWidth:colW[i]-4});
+      x+=colW[i];
+    });
+    y+=rowH;
+  });
+
+  doc.save(`Relatorio_Executivo_${new Date().toISOString().split('T')[0]}.pdf`);
+  toast('PDF Executivo gerado!','ok');
+}
+
+async function gerarPDFVistoria(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,M=14;
+
+  // Header
+  doc.setFillColor(9,9,11); doc.rect(0,0,W,30,'F');
+  doc.setFillColor(59,130,246); doc.rect(0,0,4,30,'F');
+  doc.setFontSize(14);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+  doc.text('Relatório de Vistoria Diária',M+4,12);
+  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(161,161,170);
+  const obraNome=obras.find(o=>o.id===document.getElementById('vObra').value)?.nome||'Todas as obras';
+  doc.text(`${obraNome} · ${document.getElementById('vDataIni').value} · ${evidencias.length} evidências`,M+4,20);
+  doc.text(`Gerado em ${new Date().toLocaleString('pt-BR')}`,M+4,27);
+
+  // Group by item
+  const byItem={};
+  evidencias.forEach(e=>{ const k=`${e.item_codigo} ${e.item_nome}`; if(!byItem[k])byItem[k]=[]; byItem[k].push(e); });
+
+  let y=38;
+  for(const [itemNome,fotos] of Object.entries(byItem)){
+    if(y+60>285){ doc.addPage(); doc.setFillColor(9,9,11);doc.rect(0,0,W,30,'F'); y=38; }
+    // Item header
+    doc.setFillColor(24,24,27); doc.roundedRect(M,y,W-M*2,10,1,1,'F');
+    doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+    doc.text(itemNome,M+3,y+6.5);
+    doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(113,113,122);
+    doc.text(`${fotos.length} foto${fotos.length!==1?'s':''}`,W-M-3,y+6.5,{align:'right'});
+    y+=14;
+
+    // Fotos grid 3 col
+    const fW=54,fH=40,fGap=5;
+    let col=0;
+    for(let i=0;i<fotos.length;i++){
+      const f=fotos[i];
+      const fx=M+(col*(fW+fGap));
+      if(y+fH+14>285){ doc.addPage(); doc.setFillColor(9,9,11);doc.rect(0,0,W,30,'F'); y=38; }
+      doc.setFillColor(24,24,27); doc.roundedRect(fx,y,fW,fH,1,1,'F');
+      if(f.url){
+        try{
+          const img=await loadImg(f.url);
+          doc.addImage(img,'JPEG',fx+1,y+1,fW-2,fH-8);
+        }catch(e){}
+      }
+      doc.setFillColor(9,9,11); doc.rect(fx+1,y+fH-7,fW-2,7,'F');
+      doc.setFontSize(6);doc.setFont('helvetica','bold');doc.setTextColor(59,130,246);
+      doc.text(`${f.item_codigo} · ${TIPO_LABELS[f.tipo]||f.tipo}`,fx+2,y+fH-3);
+      doc.setTextColor(113,113,122);
+      doc.text(fmtDatetime(f.tirada_em),fx+fW-2,y+fH-3,{align:'right'});
+      col++;
+      if(col>=3){ col=0; y+=fH+10; }
+    }
+    if(col>0) y+=fH+14; else y+=4;
+  }
+
+  doc.save(`Vistoria_${document.getElementById('vDataIni').value}.pdf`);
+  toast('PDF Vistoria gerado!','ok');
+}
+
+async function gerarPDFPorItem(){
+  const item=document.getElementById('vSearch').value.trim();
+  if(!item){ toast('Digite um item no filtro para gerar PDF por item','err'); return; }
+  await gerarPDFVistoria();
+}
+
+async function gerarPDFPendencias(){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=210,M=14;
+
+  doc.setFillColor(9,9,11); doc.rect(0,0,W,30,'F');
+  doc.setFillColor(239,68,68); doc.rect(0,0,4,30,'F');
+  doc.setFontSize(14);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+  doc.text('Relatório de Pendências & Riscos',M+4,12);
+  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(161,161,170);
+  doc.text(`Gerado em ${new Date().toLocaleString('pt-BR')} · ${obras.length} obras`,M+4,22);
+
+  // Risk table
+  let y=38;
+  doc.setFontSize(11);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+  doc.text('Ranking de Risco por Obra',M,y); y+=10;
+
+  const sorted=[...obras].sort((a,b)=>({alto:0,medio:1,baixo:2}[a.risco]||2)-({alto:0,medio:1,baixo:2}[b.risco]||2));
+  const rColors={alto:[239,68,68],medio:[234,179,8],baixo:[34,197,94]};
+
+  sorted.forEach((o,i)=>{
+    if(y>270){ doc.addPage(); y=20; }
+    const rc=rColors[o.risco]||[161,161,170];
+    doc.setFillColor(...rc,30); doc.roundedRect(M,y,W-M*2,14,1,1,'F');
+    doc.setFillColor(...rc); doc.rect(M,y,3,14,'F');
+    doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(250,250,250);
+    doc.text(o.nome,M+6,y+6);
+    doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(161,161,170);
+    doc.text(`Reprovados: ${o.reprov||0}  ·  Sem Laudo: ${Math.max(0,(o.total||0)-(o.laudos_ok||0))}  ·  Prazo: ${o.data_prev?fmtDate(o.data_prev):'—'}`,M+6,y+11);
+    doc.setFontSize(8);doc.setFont('helvetica','bold');doc.setTextColor(...rc);
+    doc.text((o.risco||'OK').toUpperCase(),W-M-3,y+8,{align:'right'});
+    y+=18;
+  });
+
+  doc.save(`Pendencias_${new Date().toISOString().split('T')[0]}.pdf`);
+  toast('PDF Pendências gerado!','ok');
+}
+
+function loadImg(url){
+  return new Promise((res,rej)=>{
+    const img=new Image();img.crossOrigin='anonymous';
+    img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);res(c.toDataURL('image/jpeg',.8));};
+    img.onerror=rej;img.src=url;setTimeout(()=>rej(new Error('timeout')),5000);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════════════════════════
+function populateCfgObras(){
+  document.getElementById('cfgObrasTable').innerHTML=obras.map(o=>`
+    <tr>
+      <td style="font-weight:500">${o.nome}</td>
+      <td style="font-size:11px;color:var(--muted)">${o.cidade||''},${o.estado||''}</td>
+      <td><span class="bx ${o.status==='EM ANDAMENTO'?'b-aj':'b-na'}">${o.status||'—'}</span></td>
+      <td style="font-size:10px;color:var(--muted);max-width:120px;overflow:hidden;text-overflow:ellipsis">${o.api_url||'Não configurado'}</td>
+    </tr>`).join('')||'<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:16px">Conecte o Supabase para ver as obras</td></tr>';
+}
+
+function abrirNovaObra(){ toast('Cadastro de obras disponível com Supabase conectado','ok'); }
+
+function salvarCfg(){
+  SB_URL=document.getElementById('cfgUrl').value.trim();
+  SB_KEY=document.getElementById('cfgKey').value.trim();
+  localStorage.setItem('sb_url',SB_URL);localStorage.setItem('sb_key',SB_KEY);
+  if(initSB()){ toast('Supabase conectado!','ok'); syncAll(); }
+  else toast('Erro: verifique as credenciais','err');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════════════════
+const PAGE_TITLES={farol:'Farol de Obras',executivo:'Dashboard Executivo',vistoria:'Vistoria Diária',pendencias:'Pendências & Riscos',config:'Configurações'};
+function nav(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  document.getElementById('tbTitle').textContent=PAGE_TITLES[id]||id;
+  if(id==='vistoria') carregarVistoria();
+}
+
+function updateNavBadges(){
+  document.getElementById('navCrit').textContent=obras.filter(o=>o.risco==='alto').length;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// VIEWER & UTILS
+// ══════════════════════════════════════════════════════════════════════════
+function abrirViewer(url,titulo,meta){
+  document.getElementById('viewerImg').src=url||'';
+  document.getElementById('viewerTitulo').textContent=titulo;
+  document.getElementById('viewerMeta').textContent=meta;
+  document.getElementById('viewer').classList.add('show');
+}
+function fecharViewer(){ document.getElementById('viewer').classList.remove('show'); }
+
+function togglePresentationMode(){
+  document.documentElement.requestFullscreen?.();
+}
+
+function fmtDate(d){ if(!d) return '—'; const[y,m,day]=d.split('-'); return `${day}/${m}/${y}`; }
+function fmtDatetime(dt){ if(!dt) return '—'; return new Date(dt).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }
+
+let toastId=0;
+function toast(msg,type='ok'){
+  const id='toast-'+(toastId++);
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;el.id=id;el.textContent=msg;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(()=>el.classList.add('show'),10);
+  setTimeout(()=>{ el.classList.remove('show'); setTimeout(()=>el.remove(),300); },3000);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded',async()=>{
+  if(SB_URL&&SB_KEY&&initSB()){
+    const {data:{session}}=await sb.auth.getSession();
+    if(session){ await loadUser(session.user); return; }
+  }
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.getElementById('authWrap').style.display!=='none') doLogin();
+  if(e.key==='Escape') fecharViewer();
+});
+</script>
+</body>
+</html>
